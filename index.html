@@ -1,0 +1,436 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Flame, 
+  TestTube, 
+  Zap, 
+  Wind, 
+  Thermometer, 
+  Droplets, 
+  ArrowRight, 
+  RefreshCw, 
+  Beaker,
+  Info
+} from 'lucide-react';
+
+const CombinationLab = () => {
+  const [selectedCategory, setSelectedCategory] = useState('metals');
+  const [selectedReaction, setSelectedReaction] = useState(0);
+  const [isReacting, setIsReacting] = useState(false);
+  const [reactionStep, setReactionStep] = useState(0); // 0: Start, 1: Active, 2: Complete
+  const [temperature, setTemperature] = useState(25);
+
+  // Data based on the uploaded PDF content
+  const reactionData = {
+    metals: {
+      title: "Metals + Oxygen",
+      icon: <Zap size={20} />,
+      reactions: [
+        {
+          id: 'Mg',
+          title: "Magnesium Ribbon",
+          equation: "2Mg + O₂ → 2MgO",
+          desc: "Magnesium burns with a dazzling white light to form white ash (Magnesium Oxide).",
+          visualType: "burning-solid",
+          colors: { start: "bg-gray-300", active: "bg-white shadow-[0_0_60px_20px_white]", end: "bg-gray-100" },
+          flame: "white",
+          residue: "White Ash"
+        },
+        {
+          id: 'Zn',
+          title: "Zinc Granules",
+          equation: "2Zn + O₂ → 2ZnO",
+          desc: "Zinc burns to form Zinc Oxide. It is yellow when hot and white when cold.",
+          visualType: "heating-change",
+          colors: { start: "bg-gray-400", active: "bg-yellow-300", end: "bg-white" },
+          flame: "none", // Heated, not necessarily flame shown for color change emphasis
+          residue: "Zinc Oxide"
+        },
+        {
+          id: 'Fe',
+          title: "Iron Filings",
+          equation: "3Fe + 2O₂ → Fe₃O₄",
+          desc: "Iron does not burn but filings sparkle vigorously when sprinkled in a flame.",
+          visualType: "sparkles",
+          colors: { start: "bg-gray-700", active: "text-orange-400", end: "bg-black" },
+          flame: "orange",
+          residue: "Iron Oxide (Black)"
+        },
+        {
+          id: 'Cu',
+          title: "Copper Wire",
+          equation: "2Cu + O₂ → 2CuO",
+          desc: "Copper does not burn but gets coated with a black layer of Copper(II) Oxide.",
+          visualType: "coating",
+          colors: { start: "bg-orange-600", active: "bg-orange-700", end: "bg-gray-900" },
+          flame: "none",
+          residue: "Black Coating"
+        }
+      ]
+    },
+    nonMetals: {
+      title: "Non-Metals + Oxygen",
+      icon: <Wind size={20} />,
+      reactions: [
+        {
+          id: 'C',
+          title: "Carbon (Coal)",
+          equation: "C + O₂ → CO₂",
+          desc: "Carbon burns in oxygen with a reddish glow to form Carbon Dioxide gas.",
+          visualType: "glowing",
+          colors: { start: "bg-black", active: "bg-red-600 animate-pulse shadow-red-500", end: "opacity-0" },
+          flame: "red",
+          residue: "Gas (CO₂)"
+        },
+        {
+          id: 'S',
+          title: "Sulphur",
+          equation: "S + O₂ → SO₂",
+          desc: "Sulphur burns with a characteristic blue flame to form Sulphur Dioxide gas.",
+          visualType: "burning-powder",
+          colors: { start: "bg-yellow-400", active: "bg-blue-500 shadow-[0_0_30px_5px_blue]", end: "opacity-0" },
+          flame: "blue",
+          residue: "Gas (SO₂)"
+        },
+        {
+          id: 'P',
+          title: "Phosphorus",
+          equation: "4P + 5O₂ → 2P₂O₅",
+          desc: "Phosphorus burns bursting into flame forming dense white fumes of Phosphorus Pentoxide.",
+          visualType: "fumes",
+          colors: { start: "bg-red-700", active: "bg-yellow-500", end: "bg-white opacity-50" },
+          flame: "yellow",
+          residue: "White Fumes"
+        },
+        {
+          id: 'H',
+          title: "Hydrogen",
+          equation: "2H₂ + O₂ → 2H₂O",
+          desc: "Hydrogen burns with a pale blue flame causing a 'pop' sound to form Water.",
+          visualType: "gas-burn",
+          colors: { start: "opacity-0", active: "bg-blue-200", end: "bg-blue-500" },
+          flame: "pale-blue",
+          residue: "Water Droplets"
+        }
+      ]
+    },
+    compounds: {
+      title: "Compounds",
+      icon: <TestTube size={20} />,
+      reactions: [
+        {
+          id: 'NH3HCl',
+          title: "Ammonia + HCl",
+          equation: "NH₃(g) + HCl(g) → NH₄Cl(s)",
+          desc: "Two invisible gases combine to form dense white fumes of Ammonium Chloride.",
+          visualType: "diffusion",
+          colors: { start: "opacity-0", active: "opacity-50", end: "bg-white" },
+          residue: "White Solid Ring"
+        },
+        {
+          id: 'CaO',
+          title: "Quicklime + Water",
+          equation: "CaO + H₂O → Ca(OH)₂ + Heat",
+          desc: "Quicklime reacts vigorously with water to form Slaked Lime, releasing a lot of heat (Exothermic).",
+          visualType: "exothermic",
+          colors: { start: "bg-white", active: "bg-gray-100", end: "bg-white" },
+          residue: "Slaked Lime (Suspension)"
+        },
+        {
+          id: 'NO',
+          title: "Nitric Oxide + Oxygen",
+          equation: "2NO + O₂ → 2NO₂",
+          desc: "Colorless Nitric Oxide gas combines with Oxygen to form reddish-brown Nitrogen Dioxide fumes.",
+          visualType: "gas-color-change",
+          colors: { start: "bg-gray-50 opacity-20", active: "bg-orange-200", end: "bg-orange-700 opacity-80" },
+          residue: "Reddish Brown Gas"
+        }
+      ]
+    }
+  };
+
+  const currentReactions = reactionData[selectedCategory].reactions;
+  const currentRxn = currentReactions[selectedReaction];
+
+  const handleStart = () => {
+    if (isReacting) return;
+    setIsReacting(true);
+    setReactionStep(0);
+    setTemperature(25);
+
+    // Step 1: Ignition/Start
+    setTimeout(() => {
+      setReactionStep(1);
+      if (currentRxn.visualType === 'exothermic') setTemperature(85);
+      if (currentRxn.visualType === 'burning-solid') setTemperature(150); // Abstract visual temp
+    }, 500);
+
+    // Step 2: Completion
+    setTimeout(() => {
+      setReactionStep(2);
+      setIsReacting(false);
+    }, 3500);
+  };
+
+  const resetReaction = () => {
+    setIsReacting(false);
+    setReactionStep(0);
+    setTemperature(25);
+  };
+
+  // --- VISUALIZATION RENDERERS ---
+
+  // 1. Burning Solid (Mg, S)
+  const renderBurningSolid = () => (
+    <div className="relative w-full h-64 flex flex-col items-center justify-end pb-8">
+      {/* Reaction Chamber */}
+      <div className="relative w-48 h-48 border-4 border-gray-300 rounded-lg bg-gray-900 overflow-hidden flex items-center justify-center">
+        
+        {/* The Substance */}
+        <div 
+          className={`w-16 h-4 transition-all duration-[2000ms] ${
+            reactionStep === 0 ? currentRxn.colors.start :
+            reactionStep === 1 ? currentRxn.colors.active : currentRxn.colors.end
+          } ${reactionStep === 2 && currentRxn.id === 'C' ? 'scale-0' : 'scale-100'}`}
+        ></div>
+
+        {/* The Flame */}
+        {reactionStep === 1 && (
+          <div className={`absolute transform -translate-y-6 transition-opacity duration-500 ${
+            currentRxn.flame === 'white' ? 'animate-pulse drop-shadow-[0_0_15px_rgba(255,255,255,0.9)]' : 
+            currentRxn.flame === 'blue' ? 'text-blue-500 opacity-80' : 
+            currentRxn.flame === 'red' ? 'text-red-500 opacity-80' : 'text-yellow-500'
+          }`}>
+            <Flame size={currentRxn.flame === 'white' ? 80 : 60} className={currentRxn.flame === 'white' ? 'text-white' : ''} fill="currentColor" />
+          </div>
+        )}
+
+        {/* Smoke/Fumes */}
+        {reactionStep >= 1 && currentRxn.visualType === 'fumes' && (
+           <div className="absolute inset-0 bg-white opacity-60 animate-pulse filter blur-xl"></div>
+        )}
+        
+        {/* Product Label */}
+        {reactionStep === 2 && (
+          <div className="absolute top-4 text-white text-xs font-bold bg-gray-800 px-2 py-1 rounded border border-gray-600">
+            Product: {currentRxn.residue}
+          </div>
+        )}
+      </div>
+      <div className="mt-2 text-gray-600 font-semibold">Reaction Chamber (Oxygen Rich)</div>
+    </div>
+  );
+
+  // 2. Exothermic / Beaker (CaO + H2O)
+  const renderBeakerReaction = () => (
+    <div className="relative w-full h-64 flex flex-col items-center justify-end pb-4">
+      <div className="relative">
+        <Beaker size={160} className="text-blue-200" strokeWidth={1} />
+        
+        {/* Liquid Level */}
+        <div className="absolute bottom-2 left-2 right-2 h-24 bg-blue-100 rounded-b-3xl overflow-hidden opacity-80">
+          {reactionStep === 1 && (
+             <div className="w-full h-full flex flex-wrap justify-center content-end">
+                {[...Array(10)].map((_, i) => (
+                  <div key={i} className="w-2 h-2 bg-white rounded-full animate-ping mx-4 mb-4" style={{animationDelay: `${i*0.1}s`}}></div>
+                ))}
+             </div>
+          )}
+          {reactionStep === 2 && (
+            <div className="w-full h-full bg-white opacity-90 transition-colors duration-1000"></div> // Milky
+          )}
+        </div>
+
+        {/* The Solid (CaO) */}
+        <div className={`absolute bottom-4 left-1/2 transform -translate-x-1/2 w-16 h-12 bg-gray-200 rounded transition-all duration-1000 ${reactionStep > 0 ? 'opacity-0' : 'opacity-100'}`}></div>
+
+        {/* Thermometer */}
+        <div className="absolute -right-8 top-0 h-40 w-4 bg-gray-200 rounded-full border border-gray-400 flex items-end p-1">
+          <div 
+            className="w-full bg-red-500 rounded-full transition-all duration-1000" 
+            style={{ height: `${temperature}%` }}
+          ></div>
+        </div>
+        <div className="absolute -right-16 top-10 font-mono text-red-600 font-bold">{temperature}°C</div>
+      </div>
+    </div>
+  );
+
+  // 3. Diffusion (NH3 + HCl)
+  const renderDiffusion = () => (
+    <div className="relative w-full h-64 flex flex-col items-center justify-center">
+      {/* Glass Tube */}
+      <div className="relative w-[90%] h-16 border-t-4 border-b-4 border-gray-300 bg-blue-50/20 flex items-center justify-between px-2 overflow-hidden rounded-lg">
+        
+        {/* Cotton Plugs */}
+        <div className="w-8 h-12 bg-yellow-100 rounded border border-yellow-200 flex items-center justify-center text-[10px] font-bold text-gray-500">HCl</div>
+        <div className="w-8 h-12 bg-blue-100 rounded border border-blue-200 flex items-center justify-center text-[10px] font-bold text-gray-500">NH₃</div>
+
+        {/* Gases Moving */}
+        {reactionStep >= 1 && (
+          <>
+            <div className="absolute left-12 h-full w-1/3 bg-gradient-to-r from-yellow-100 to-transparent opacity-30 animate-slideRight"></div>
+            <div className="absolute right-12 h-full w-1/2 bg-gradient-to-l from-blue-100 to-transparent opacity-30 animate-slideLeft"></div>
+          </>
+        )}
+
+        {/* The Ring */}
+        <div 
+          className={`absolute h-full w-4 bg-white filter blur-md transition-all duration-1000 left-[60%] ${
+            reactionStep === 2 ? 'opacity-100 scale-y-100' : 'opacity-0 scale-y-0'
+          }`}
+        ></div>
+         {reactionStep === 2 && (
+           <div className="absolute top-2 left-[58%] text-[10px] font-bold text-gray-700 whitespace-nowrap -translate-y-6">White Ring (NH₄Cl)</div>
+         )}
+      </div>
+    </div>
+  );
+
+  // 4. Sparkles (Fe)
+  const renderSparkles = () => (
+    <div className="relative w-full h-64 bg-gray-900 rounded-lg overflow-hidden flex items-center justify-center">
+      <div className="text-gray-500 mb-20">Bunsen Burner Flame Zone</div>
+      
+      {reactionStep === 1 && (
+         <div className="absolute inset-0 flex items-center justify-center">
+            {[...Array(12)].map((_, i) => (
+              <div key={i} className="absolute w-1 h-8 bg-orange-400 rounded animate-spin origin-bottom" style={{
+                top: '50%',
+                left: '50%',
+                transform: `rotate(${i * 30}deg) translateY(-20px)`,
+                animationDuration: `${0.5 + Math.random()}s`
+              }}></div>
+            ))}
+            <div className="w-4 h-4 bg-white rounded-full animate-ping"></div>
+         </div>
+      )}
+       {reactionStep === 2 && (
+          <div className="absolute bottom-10 w-16 h-4 bg-black rounded-full border border-gray-700 shadow-lg"></div>
+       )}
+    </div>
+  );
+
+  const renderVisual = () => {
+    if (currentRxn.visualType === 'burning-solid' || currentRxn.visualType === 'heating-change' || currentRxn.visualType === 'glowing' || currentRxn.visualType === 'fumes' || currentRxn.visualType === 'coating' || currentRxn.visualType === 'gas-burn') {
+      return renderBurningSolid();
+    }
+    if (currentRxn.visualType === 'exothermic' || currentRxn.visualType === 'gas-color-change') {
+      return renderBeakerReaction();
+    }
+    if (currentRxn.visualType === 'diffusion') {
+      return renderDiffusion();
+    }
+    if (currentRxn.visualType === 'sparkles') {
+      return renderSparkles();
+    }
+    return <div>No Visual Available</div>;
+  };
+
+  return (
+    <div className="flex flex-col md:flex-row min-h-[600px] bg-gray-50 rounded-xl shadow-xl overflow-hidden font-sans">
+      {/* Sidebar */}
+      <div className="w-full md:w-64 bg-indigo-900 text-white flex flex-col">
+        <div className="p-6 bg-indigo-800 shadow-md">
+          <h2 className="text-xl font-bold flex items-center gap-2">
+            <RefreshCw className="text-yellow-400" />
+            Reaction Lab
+          </h2>
+          <p className="text-xs text-indigo-200 mt-1">Select a category to explore</p>
+        </div>
+        
+        <div className="flex-1 overflow-y-auto">
+          {Object.keys(reactionData).map((catKey) => (
+            <div key={catKey}>
+              <button
+                onClick={() => { 
+                  setSelectedCategory(catKey); 
+                  setSelectedReaction(0); 
+                  resetReaction();
+                }}
+                className={`w-full text-left p-4 flex items-center gap-3 transition-colors ${
+                  selectedCategory === catKey ? 'bg-indigo-700 border-l-4 border-yellow-400' : 'hover:bg-indigo-800'
+                }`}
+              >
+                {reactionData[catKey].icon}
+                <span className="font-semibold">{reactionData[catKey].title}</span>
+              </button>
+              
+              {/* Sub-items (Specific Reactions) */}
+              {selectedCategory === catKey && (
+                <div className="bg-indigo-950 py-2">
+                  {reactionData[catKey].reactions.map((rxn, index) => (
+                    <button
+                      key={rxn.id}
+                      onClick={() => {
+                        setSelectedReaction(index);
+                        resetReaction();
+                      }}
+                      className={`w-full text-left pl-12 pr-4 py-2 text-sm hover:text-yellow-300 transition-colors ${
+                        selectedReaction === index ? 'text-yellow-400 font-bold' : 'text-gray-400'
+                      }`}
+                    >
+                      {rxn.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Main Stage */}
+      <div className="flex-1 p-6 flex flex-col">
+        <div className="flex-1 bg-white rounded-2xl shadow-inner border border-gray-200 p-8 relative">
+          <div className="absolute top-4 left-4 bg-blue-50 px-3 py-1 rounded-full text-blue-800 text-xs font-bold uppercase tracking-wider border border-blue-200">
+            Synthesis Reaction
+          </div>
+          
+          {/* Visual Stage */}
+          <div className="mb-8 mt-6">
+            {renderVisual()}
+          </div>
+
+          {/* Controls */}
+          <div className="flex justify-center gap-4 mb-8">
+            {!isReacting && reactionStep !== 2 && (
+              <button
+                onClick={handleStart}
+                className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-full font-bold shadow-lg transform hover:scale-105 transition-all flex items-center gap-2"
+              >
+                <Flame size={20} /> Ignite / Start Reaction
+              </button>
+            )}
+            {(reactionStep === 2 || isReacting) && (
+              <button
+                onClick={resetReaction}
+                disabled={isReacting && reactionStep !== 2}
+                className={`bg-gray-600 hover:bg-gray-700 text-white px-8 py-3 rounded-full font-bold shadow-lg flex items-center gap-2 ${
+                  isReacting && reactionStep !== 2 ? 'opacity-50 cursor-not-allowed' : ''
+                }`}
+              >
+                <RefreshCw size={20} /> Reset
+              </button>
+            )}
+          </div>
+
+          {/* Info Card */}
+          <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl p-6 border border-indigo-100 animate-fadeIn">
+            <h3 className="text-2xl font-bold text-indigo-900 mb-2 flex items-center gap-2">
+              {currentRxn.title}
+            </h3>
+            <div className="font-mono text-xl bg-white p-3 rounded-lg border border-indigo-200 text-center text-indigo-700 shadow-sm mb-4">
+              {currentRxn.equation}
+            </div>
+            <div className="flex items-start gap-3 text-gray-700">
+              <Info className="text-indigo-500 mt-1 flex-shrink-0" size={20} />
+              <p className="leading-relaxed">{currentRxn.desc}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default CombinationLab;
